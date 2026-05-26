@@ -1,0 +1,205 @@
+#include <iostream>
+#include <vector>
+#include <map>
+#include <fstream>
+#include <ctime>
+#include <string>
+
+using namespace std;
+
+/* ================= BASE CLASS ================= */
+class Printable {
+public:
+    virtual void print() = 0;   // virtual function
+    virtual ~Printable() {}
+};
+
+/* ================= METRO SYSTEM ================= */
+class MetroSystem {
+private:
+    vector<string> blue, green;
+    map<string, string> stationName;
+
+public:
+    MetroSystem() {
+        blue = {"B1","B2","B3","B4","B5","B6","B7","B8","B9","B10","B11","B12",
+                "B13","B14","B15","B16","B17","B18","B19","B20","B21","B22","B23","B24","B25","B26"};
+
+        green = {"G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12"};
+
+        stationName = {
+            {"B1","Dakshineswar"},{"B2","Baranagar"},{"B3","Noapara"},{"B4","Dum Dum"},
+            {"B5","Belgachia"},{"B6","Shyambazar"},{"B7","Sovabazar"},{"B8","Girish Park"},
+            {"B9","MG Road"},{"B10","Central"},{"B11","Chandni Chowk"},{"B12","Esplanade"},
+            {"B13","Park Street"},{"B14","Maidan"},{"B15","Rabindra Sadan"},
+            {"B16","Netaji Bhavan"},{"B17","Jatin Das Park"},{"B18","Kalighat"},
+            {"B19","Rabindra Sarobar"},{"B20","Mahanayak Uttam Kumar"},
+            {"B21","Netaji"},{"B22","Masterda Surya Sen"},{"B23","Gitanjali"},
+            {"B24","Kavi Nazrul"},{"B25","Shahid Khudiram"},{"B26","Kavi Subhash"},
+            {"G1","Sector V"},{"G2","Karunamoyee"},{"G3","Central Park"},
+            {"G4","City Centre"},{"G5","Bengal Chemical"},{"G6","Salt Lake Stadium"},
+            {"G7","Phool Bagan"},{"G8","Sealdah"},{"G9","Esplanade"},
+            {"G10","Mahakaran"},{"G11","Howrah"},{"G12","Howrah Maidan"}
+        };
+    }
+
+    int findStation(const vector<string>& line, const string& code) {
+        for (int i = 0; i < line.size(); i++)
+            if (line[i] == code) return i;
+        return -1;
+    }
+
+    vector<string> getBlue() { return blue; }
+    vector<string> getGreen() { return green; }
+    map<string,string> getNames() { return stationName; }
+};
+
+/* ================= ROUTE ================= */
+class Route : public Printable {
+private:
+    vector<string> route1, route2;
+    map<string,string> names;
+
+public:
+    Route(map<string,string> n) : names(n) {}
+
+    void calculate(MetroSystem& metro, string src, string dst) {
+        vector<string> blue = metro.getBlue();
+        vector<string> green = metro.getGreen();
+
+        bool srcBlue = metro.findStation(blue, src) != -1;
+        bool dstBlue = metro.findStation(blue, dst) != -1;
+
+        if (srcBlue && dstBlue) {
+            int s = metro.findStation(blue, src);
+            int e = metro.findStation(blue, dst);
+            if (s <= e) for (int i=s;i<=e;i++) route1.push_back(blue[i]);
+            else for (int i=s;i>=e;i--) route1.push_back(blue[i]);
+        }
+        else if (!srcBlue && !dstBlue) {
+            int s = metro.findStation(green, src);
+            int e = metro.findStation(green, dst);
+            if (s <= e) for (int i=s;i<=e;i++) route1.push_back(green[i]);
+            else for (int i=s;i>=e;i--) route1.push_back(green[i]);
+        }
+        else {
+            if (srcBlue) {
+                int s = metro.findStation(blue, src);
+                int e = metro.findStation(blue, "B12");
+                if (s <= e) for (int i=s;i<=e;i++) route1.push_back(blue[i]);
+                else for (int i=s;i>=e;i--) route1.push_back(blue[i]);
+
+                int gs = metro.findStation(green, "G9");
+                int ge = metro.findStation(green, dst);
+                if (gs <= ge) for (int i=gs;i<=ge;i++) route2.push_back(green[i]);
+                else for (int i=gs;i>=ge;i--) route2.push_back(green[i]);
+            } else {
+                int s = metro.findStation(green, src);
+                int e = metro.findStation(green, "G9");
+                if (s <= e) for (int i=s;i<=e;i++) route1.push_back(green[i]);
+                else for (int i=s;i>=e;i--) route1.push_back(green[i]);
+
+                int bs = metro.findStation(blue, "B12");
+                int be = metro.findStation(blue, dst);
+                if (bs <= be) for (int i=bs;i<=be;i++) route2.push_back(blue[i]);
+                else for (int i=bs;i>=be;i--) route2.push_back(blue[i]);
+            }
+        }
+    }
+
+    void print() override {
+        for (string s : route1)
+            cout << s << " - " << names[s] << endl;
+
+        if (!route2.empty()) {
+            cout << "CHANGE LINE AT ESPLANADE\n";
+            for (string s : route2)
+                cout << s << " - " << names[s] << endl;
+        }
+    }
+
+    string routeText() {
+        string text;
+        for (string s : route1)
+            text += s + " - " + names[s] + "\n";
+
+        if (!route2.empty()) {
+            text += "CHANGE LINE AT ESPLANADE\n";
+            for (string s : route2)
+                text += s + " - " + names[s] + "\n";
+        }
+        return text;
+    }
+
+    int distance() {
+        return route1.size() - 1 + route2.size();
+    }
+};
+
+/* ================= TICKET ================= */
+class Ticket {
+public:
+    static int fare(int stations) {
+        return 5 + stations * 2;
+    }
+
+    static string bookingID() {
+        return "KOL" + to_string(time(0));
+    }
+
+    static void save(int fare, const string& route) {
+        ofstream file("ticket.txt");
+        file << "Booking ID: " << bookingID() << endl;
+        file << "Route:\n" << route;
+        file << "Fare: Rs " << fare << endl;
+        file.close();
+        cout << "Ticket Saved!\n";
+    }
+};
+
+/* ================= MAIN ================= */
+int main() {
+    MetroSystem metro;
+
+    cout << "WELCOME TO KOLKATA METRO\n";
+
+    cout << "On the left hand side the station code is mentioned\n";
+    cout << "On the right hand side the corresponding station name is mentioned\n\n";
+
+    cout << "First enter the station code from where you would like to board in source code\n";
+    cout << "After that enter the station code where you wish to get down at in destination code\n";
+
+    cout << "\nBLUE LINE STATIONS:\n";
+    for (string s : metro.getBlue())
+        cout << s << " - " << metro.getNames()[s] << endl;
+
+    cout << "\nGREEN LINE STATIONS:\n";
+    for (string s : metro.getGreen())
+        cout << s << " - " << metro.getNames()[s] << endl;
+
+    string src, dst;
+    cout << "\nEnter Source Code: ";
+    getline(cin, src);
+    cout << "Enter Destination Code: ";
+    getline(cin, dst);
+
+    Route route(metro.getNames());
+    route.calculate(metro, src, dst);
+
+    cout << "\n--- ROUTE ---\n";
+    route.print();
+
+    int dist = route.distance();
+    int fare = Ticket::fare(dist);
+
+    cout << "\nStations Travelled: " << dist;
+    cout << "\nFare: Rs " << fare << endl;
+
+    cout << "\nSave Ticket? (y/n): ";
+    char c;
+    cin >> c;
+    if (c == 'y' || c == 'Y')
+        Ticket::save(fare, route.routeText());
+
+    return 0;
+}
